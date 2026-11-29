@@ -4,21 +4,27 @@ import { logout, useAuth } from './hooks/useAuth'
 import { AboutPage, SOURCE_URL } from './pages/AboutPage'
 import { KifuEditPage } from './pages/KifuEditPage'
 import { KifuListPage } from './pages/KifuListPage'
-import { KifuViewPage } from './pages/KifuViewPage'
+import { KifuViewPage, SharedKifuViewPage } from './pages/KifuViewPage'
 import { LoginPage } from './pages/LoginPage'
 
 function Layout() {
   const auth = useAuth()
+  const location = useLocation()
   const user = auth.status === 'ready' ? auth.user : null
+  const shared = location.pathname.startsWith('/v/')
 
   return (
     <AppShell header={{ height: 56 }} padding={{ base: 'xs', sm: 'md' }}>
       <AppShell.Header>
         <Container size="lg" h="100%" px={{ base: 'xs', sm: 'md' }}>
           <Group h="100%" justify="space-between">
-            <Anchor component={Link} to="/" underline="never" c="inherit">
+            {shared ? (
               <Title order={3}>将棋棋譜帳</Title>
-            </Anchor>
+            ) : (
+              <Anchor component={Link} to="/" underline="never" c="inherit">
+                <Title order={3}>将棋棋譜帳</Title>
+              </Anchor>
+            )}
             <Group gap="sm">
               {user ? (
                 <>
@@ -72,6 +78,7 @@ const router = createBrowserRouter([
     children: [
       { path: '/login', element: <LoginPage /> },
       { path: '/about', element: <AboutPage /> },
+      { path: '/v/:token', element: <SharedKifuViewPage /> },
       {
         element: <RequireAuth />,
         children: [

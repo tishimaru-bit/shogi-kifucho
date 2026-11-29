@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
 import { after, describe, it } from 'node:test'
 import { sessionSecret } from './env.ts'
 import { parseKifuInput } from './kifuInput.ts'
+import { createViewToken, isViewToken } from './routes.ts'
 import { createSession, readSession } from './session.ts'
 
 process.env.SESSION_SECRET = 'test-secret-value-not-the-example!!'
@@ -34,6 +36,19 @@ describe('session', () => {
   it('改ざんした Cookie は拒否する', () => {
     const token = createSession('user-1', 'session-1')
     assert.equal(readSession(`session=${token}x`), null)
+  })
+})
+
+describe('view token', () => {
+  it('生成したトークンは形式を通る', () => {
+    assert.equal(isViewToken(createViewToken()), true)
+    assert.equal(isViewToken(randomBytes(32).toString('base64url')), true)
+  })
+
+  it('UUID と短い文字列は拒否する', () => {
+    assert.equal(isViewToken('11111111-1111-4111-8111-111111111111'), false)
+    assert.equal(isViewToken('short'), false)
+    assert.equal(isViewToken('+'.repeat(43)), false)
   })
 })
 

@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { exportKIF, type ImmutableRecord } from 'tsshogi'
-import { api, type KifuList, type KifuRecord } from '../lib/api'
+import { api, type KifuList, type KifuRecord, type SharedKifu, type ViewLink } from '../lib/api'
 import { headerOf, kifDateToIso, moveCountOf } from '../lib/kifu'
 import { refreshIntervalMs, type RefreshInterval } from './useRefreshInterval'
 
@@ -25,6 +25,22 @@ export function useKifu(id: string, interval: RefreshInterval) {
     queryKey: ['kifu', id],
     queryFn: () => fetchKifu(id),
     refetchInterval: refreshIntervalMs(interval),
+  })
+}
+
+export function useSharedKifu(token: string, interval: RefreshInterval) {
+  return useQuery({
+    queryKey: ['shared-kifu', token],
+    queryFn: () => api<SharedKifu>(`/api/v/${encodeURIComponent(token)}`),
+    refetchInterval: refreshIntervalMs(interval),
+    retry: false,
+  })
+}
+
+export function issueViewLink(kifuId: string, confirm: boolean) {
+  return api<ViewLink>('/api/view-links', {
+    method: 'POST',
+    body: JSON.stringify(confirm ? { kifuId, confirm: true } : { kifuId }),
   })
 }
 

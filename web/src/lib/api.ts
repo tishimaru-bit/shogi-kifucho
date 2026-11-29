@@ -1,3 +1,8 @@
+export interface ViewLink {
+  token: string
+  expires: string
+}
+
 export interface KifuRecord {
   id: string
   title: string
@@ -9,6 +14,18 @@ export interface KifuRecord {
   kif?: string
   owner: string
   created: string
+  updated: string
+  viewLink?: ViewLink | null
+}
+
+export interface SharedKifu {
+  title: string
+  sente: string
+  gote: string
+  event: string
+  played_at: string | null
+  move_count: number
+  kif: string
   updated: string
 }
 

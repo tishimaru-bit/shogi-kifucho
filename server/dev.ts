@@ -1,6 +1,6 @@
 import { createServer } from 'node:http'
 import { loadEnv } from './env.ts'
-import { createKifu, deleteKifu, getKifu, listKifus, login, logout, me, updateKifu, type Result } from './routes.ts'
+import { createKifu, deleteKifu, getKifu, getSharedKifu, issueViewLink, listKifus, login, logout, me, updateKifu, type Result } from './routes.ts'
 
 loadEnv()
 
@@ -31,6 +31,9 @@ async function dispatch(method: string, url: URL, body: unknown, cookie: string 
   if (url.pathname === '/api/login') return login(method, body, ip)
   if (url.pathname === '/api/logout') return logout(method, cookie)
   if (url.pathname === '/api/me') return me(method, cookie)
+  if (url.pathname === '/api/view-links') return issueViewLink(method, body, cookie)
+  const view = /^\/api\/v\/([^/]+)$/.exec(url.pathname)
+  if (view) return getSharedKifu(method, decodeURIComponent(view[1]))
   if (url.pathname === '/api/kifus') {
     return method === 'GET' ? listKifus(method, url.searchParams, cookie) : createKifu(method, body, cookie)
   }

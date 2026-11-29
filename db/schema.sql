@@ -42,3 +42,11 @@ CREATE TABLE sessions (
 );
 
 CREATE INDEX idx_sessions_expires ON sessions (expires);
+
+-- 棋譜につき一つの閲覧URL。棋譜の削除で消える。有効なのは expires > now() の行だけ。
+CREATE TABLE kifu_view_links (
+  kifu_id uuid PRIMARY KEY REFERENCES kifus (id) ON DELETE CASCADE,
+  token text NOT NULL UNIQUE CHECK (token ~ '^[A-Za-z0-9_-]{43}$'),
+  expires timestamptz NOT NULL,
+  issued timestamptz NOT NULL DEFAULT now()
+);

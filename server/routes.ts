@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { iso, isoOrNull, sql } from './db.ts'
 import { hashPassword, verifyPassword } from './password.ts'
 import { parseKifuInput } from './kifuInput.ts'
@@ -8,6 +9,7 @@ const maxPasswordLength = 128
 const maxAttemptsPerEmail = 8
 const maxAttemptsPerIp = 30
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const viewTokenPattern = /^[A-Za-z0-9_-]{43}$/
 const unknownUserHash = hashPassword('kifu-manager-unknown-user')
 
 export interface Result {
@@ -141,7 +143,92 @@ export async function getKifu(method: string, id: string, cookie: string | undef
   const row = rows[0] as KifuRow | undefined
   if (!row) return notFound()
   if (row.owner !== userId) return { status: 403, body: { message: '作成者だけが閲覧できます。' } }
-  return { status: 200, body: kifuJson(row, true) }
+  const links = await db`
+    SELECT token, expires FROM kifu_view_links
+    WHERE kifu_id = ${id} AND expires > now()
+    LIMIT 1
+  `
+  const link = links[0] as { token: string; expires: unknown } | undefined
+  return {
+    status: 200,
+    body: { ...kifuJson(row, true), viewLink: link ? { token: link.token, expires: iso(link.expires) } : null },
+  }
+}
+
+export function isViewToken(value: string): boolean {
+  return viewTokenPattern.test(value)
+}
+
+export function createViewToken(): string {
+  return randomBytes(32).toString('base64url')
+}
+
+export async function issueViewLink(method: string, body: unknown, cookie: string | undefined): Promise<Result> {
+  if (method !== 'POST') return methodNotAllowed()
+  const record = body && typeof body === 'object' && !Array.isArray(body) ? (body as { kifuId?: unknown; confirm?: unknown }) : null
+  const kifuId = typeof record?.kifuId === 'string' ? record.kifuId : ''
+  if (!uuidPattern.test(kifuId)) return notFound()
+  const userId = await userIdOf(cookie)
+  if (!userId) return unauthorized()
+  const db = sql()
+  const current = await db`SELECT owner FROM kifus WHERE id = ${kifuId} LIMIT 1`
+  const kifu = current[0] as { owner: string } | undefined
+  if (!kifu) return notFound()
+  if (kifu.owner !== userId) return { status: 403, body: { message: '作成者だけが発行できます。' } }
+  if (record && 'confirm' in record && typeof record.confirm !== 'boolean') return { status: 400, body: { message: '入力が不正です。' } }
+  const confirm = record?.confirm === true
+  const active = await db`SELECT 1 AS ok FROM kifu_view_links WHERE kifu_id = ${kifuId} AND expires > now() LIMIT 1`
+  if (active[0] && !confirm) {
+    return { status: 400, body: { message: '有効な閲覧URLがあります。無効にして再発行するには確認が必要です。' } }
+  }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const token = createViewToken()
+    try {
+      const saved = await db`
+        INSERT INTO kifu_view_links (kifu_id, token, expires, issued)
+        VALUES (${kifuId}, ${token}, now() + interval '24 hours', now())
+        ON CONFLICT (kifu_id) DO UPDATE
+        SET token = EXCLUDED.token, expires = EXCLUDED.expires, issued = now()
+        WHERE kifu_view_links.expires <= now() OR ${confirm}
+        RETURNING token, expires
+      `
+      const savedRow = saved[0] as { token: string; expires: unknown } | undefined
+      if (!savedRow) return { status: 400, body: { message: '有効な閲覧URLがあります。無効にして再発行するには確認が必要です。' } }
+      return { status: 201, body: { token: savedRow.token, expires: iso(savedRow.expires) } }
+    } catch (err) {
+      if (errorCode(err) === '23505' && attempt === 0) continue
+      console.error('閲覧URLの保存に失敗しました。', errorCode(err))
+      return { status: 500, body: { message: 'サーバでエラーが発生しました。' } }
+    }
+  }
+  return { status: 500, body: { message: 'サーバでエラーが発生しました。' } }
+}
+
+export async function getSharedKifu(method: string, token: string): Promise<Result> {
+  if (method !== 'GET') return methodNotAllowed()
+  if (!isViewToken(token)) return cannotView()
+  const rows = await sql()`
+    SELECT title, sente, gote, event, played_at, move_count, kif, updated
+    FROM kifus
+    JOIN kifu_view_links ON kifu_view_links.kifu_id = kifus.id
+    WHERE kifu_view_links.token = ${token} AND kifu_view_links.expires > now()
+    LIMIT 1
+  `
+  const row = rows[0] as KifuRow | undefined
+  if (!row) return cannotView()
+  return {
+    status: 200,
+    body: {
+      title: row.title,
+      sente: row.sente,
+      gote: row.gote,
+      event: row.event,
+      played_at: isoOrNull(row.played_at),
+      move_count: row.move_count,
+      kif: row.kif ?? '',
+      updated: iso(row.updated),
+    },
+  }
 }
 
 export async function updateKifu(method: string, id: string, body: unknown, cookie: string | undefined): Promise<Result> {
@@ -220,6 +307,16 @@ function unauthorized(): Result {
 
 function notFound(): Result {
   return { status: 404, body: { message: '棋譜が見つかりません。' } }
+}
+
+function cannotView(): Result {
+  return { status: 404, body: { message: '閲覧できません。' } }
+}
+
+function errorCode(err: unknown): string {
+  if (!err || typeof err !== 'object' || !('code' in err)) return ''
+  const code = (err as { code: unknown }).code
+  return typeof code === 'string' ? code : ''
 }
 
 function methodNotAllowed(): Result {
