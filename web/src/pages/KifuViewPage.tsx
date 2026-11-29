@@ -194,8 +194,7 @@ function KifuViewer({
               ]}
             />
           </Group>
-          {!shared && (
-            <Menu position="bottom-end">
+          <Menu position="bottom-end">
             <Menu.Target>
               <ActionIcon variant="default" size="input-sm" aria-label="ダウンロード" title="ダウンロード">
                 <DownloadIcon />
@@ -205,8 +204,7 @@ function KifuViewer({
               <Menu.Item onClick={() => downloadKif(kifText, record.title, 'sjis')}>KIF（Shift_JIS, .kif）</Menu.Item>
               <Menu.Item onClick={() => downloadKif(kifText, record.title, 'utf8')}>KIF（UTF-8, .kifu）</Menu.Item>
             </Menu.Dropdown>
-            </Menu>
-          )}
+          </Menu>
           {!shared && user?.id === record.owner && (
             <>
               <Button variant="light" color="red" onClick={() => setConfirmOpen(true)}>
