@@ -1,6 +1,6 @@
-import { Alert, Button, Paper, PasswordInput, Stack, TextInput, Title } from '@mantine/core'
+import { Alert, Anchor, Button, Paper, PasswordInput, Stack, TextInput, Title } from '@mantine/core'
 import { type FormEvent, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { setAuthUser } from '../hooks/useAuth'
 import { api, type AuthUser } from '../lib/api'
 
@@ -11,6 +11,9 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const notice = (location.state as { notice?: unknown } | null)?.notice
+  const changed =
+    notice === 'パスワードを変更しました。新しいパスワードでログインしてください。'
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -48,10 +51,17 @@ export function LoginPage() {
             value={password}
             onChange={(e) => setPassword(e.currentTarget.value)}
           />
+          {changed && <Alert color="green">{notice}</Alert>}
           {error && <Alert color="red">{error}</Alert>}
           <Button type="submit" loading={submitting}>
             ログイン
           </Button>
+          <Anchor component={Link} to="/register" state={location.state} size="sm">
+            利用者登録
+          </Anchor>
+          <Anchor component={Link} to="/password" size="sm">
+            パスワード変更
+          </Anchor>
         </Stack>
       </form>
     </Paper>

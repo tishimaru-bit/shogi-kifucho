@@ -1,8 +1,8 @@
 # shogi-kifucho
 
 棋譜をブラウザで記録し、一覧・閲覧できる。画面と API は Vercel、データは Neon（Postgres）に置く。
-一覧と閲覧はログインなしで開ける。新規作成はログインしたユーザーだけ、更新と削除は作成者だけが可能。
-ユーザー登録は、スクリプトで実施。
+一覧と通常の閲覧は、ログインしたユーザーの自分の棋譜だけが対象になる。作成者が発行した閲覧用リンクだけは、有効なあいだ、ログインしていない人でもその棋譜を閲覧できる。新規作成はログインしたユーザーだけ、更新と削除は作成者だけが可能。
+ユーザーはログイン画面から登録できる。運用者はスクリプトでも登録できる。パスワード変更は、現在のパスワードが正しいとき、ログイン画面から行える。現在のパスワードが分からない再設定は無い。
 
 ## 必要な環境
 
@@ -21,7 +21,7 @@
    node --input-type=module -e "import { randomBytes } from 'node:crypto'; console.log(randomBytes(32).toString('base64url'))"
    ```
 
-4. 依存関係を入れて、棋譜を記録するユーザーを作る。パスワードは8文字以上にする。
+4. 依存関係を入れる。棋譜を記録するユーザーは、起動後にログイン画面から登録できる。運用者が先に作るときは、次のスクリプトを使う。パスワードは8文字以上にする。
 
    ```powershell
    npm install
@@ -44,14 +44,6 @@ npm run lint
 npm run typecheck
 npm run build
 ```
-
-## デプロイ
-
-このリポジトリ（`tishimaru-bit/shogi-kifucho`）を Vercel に接続し、デプロイする。データは Singapore の Neon を使用。
-`DATABASE_URL` と `SESSION_SECRET` は、Vercel の環境変数で対象を Production だけにする。
-Preview と Development には設定しない。手元の `.env` は、その Production と同じ値でよい。
-Vercel の Settings で Git Fork Protection を有効にする。有効にすると、fork からのプレビューデプロイには環境変数が渡されない。
-ビルドは直下の `npm run build`、出力先は `web/dist`。プロジェクトのルートはリポジトリ直下。
 
 ## ライセンス
 

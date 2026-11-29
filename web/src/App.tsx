@@ -6,6 +6,8 @@ import { KifuEditPage } from './pages/KifuEditPage'
 import { KifuListPage } from './pages/KifuListPage'
 import { KifuViewPage, SharedKifuViewPage } from './pages/KifuViewPage'
 import { LoginPage } from './pages/LoginPage'
+import { PasswordPage } from './pages/PasswordPage'
+import { RegisterPage } from './pages/RegisterPage'
 
 function Layout() {
   const auth = useAuth()
@@ -77,6 +79,8 @@ const router = createBrowserRouter([
     element: <Layout />,
     children: [
       { path: '/login', element: <LoginPage /> },
+      { path: '/register', element: <RegisterPage /> },
+      { path: '/password', element: <PasswordPage /> },
       { path: '/about', element: <AboutPage /> },
       { path: '/v/:token', element: <SharedKifuViewPage /> },
       {

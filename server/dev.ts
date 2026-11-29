@@ -1,6 +1,6 @@
 import { createServer } from 'node:http'
 import { loadEnv } from './env.ts'
-import { createKifu, deleteKifu, getKifu, getSharedKifu, issueViewLink, listKifus, login, logout, me, updateKifu, type Result } from './routes.ts'
+import { changePassword, createKifu, deleteKifu, getKifu, getSharedKifu, issueViewLink, listKifus, login, logout, me, register, updateKifu, type Result } from './routes.ts'
 
 loadEnv()
 
@@ -29,6 +29,8 @@ server.listen(port, '127.0.0.1', () => {
 
 async function dispatch(method: string, url: URL, body: unknown, cookie: string | undefined, ip: string): Promise<Result> {
   if (url.pathname === '/api/login') return login(method, body, ip)
+  if (url.pathname === '/api/register') return register(method, body, ip)
+  if (url.pathname === '/api/password') return changePassword(method, body, ip, cookie)
   if (url.pathname === '/api/logout') return logout(method, cookie)
   if (url.pathname === '/api/me') return me(method, cookie)
   if (url.pathname === '/api/view-links') return issueViewLink(method, body, cookie)
