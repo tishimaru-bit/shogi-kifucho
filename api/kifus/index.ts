@@ -6,7 +6,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const method = req.method ?? 'GET'
     if (method === 'GET') {
       const url = new URL(req.url ?? '/api/kifus', 'http://localhost')
-      send(res, await listKifus(method, url.searchParams))
+      send(res, await listKifus(method, url.searchParams, cookieOf(req)))
       return
     }
     send(res, await createKifu(method, req.body, cookieOf(req)))

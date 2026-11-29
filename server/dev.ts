@@ -32,12 +32,12 @@ async function dispatch(method: string, url: URL, body: unknown, cookie: string 
   if (url.pathname === '/api/logout') return logout(method, cookie)
   if (url.pathname === '/api/me') return me(method, cookie)
   if (url.pathname === '/api/kifus') {
-    return method === 'GET' ? listKifus(method, url.searchParams) : createKifu(method, body, cookie)
+    return method === 'GET' ? listKifus(method, url.searchParams, cookie) : createKifu(method, body, cookie)
   }
   const match = /^\/api\/kifus\/([^/]+)$/.exec(url.pathname)
   if (match) {
     const id = decodeURIComponent(match[1])
-    if (method === 'GET') return getKifu(method, id)
+    if (method === 'GET') return getKifu(method, id, cookie)
     if (method === 'DELETE') return deleteKifu(method, id, cookie)
     return updateKifu(method, id, body, cookie)
   }

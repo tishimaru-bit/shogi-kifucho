@@ -7,9 +7,9 @@ loadEnv()
 const [emailArg, password] = process.argv.slice(2)
 const email = emailArg?.trim().toLowerCase() ?? ''
 
-if (!email.includes('@') || !password || password.length < 8) {
+if (!email.includes('@') || !password || password.length < 8 || password.length > 128) {
   console.error('使い方: npm run create-user -- <email> <password>')
-  console.error('パスワードは8文字以上にしてください。')
+  console.error('パスワードは8文字以上128文字以下にしてください。')
   process.exit(1)
 }
 

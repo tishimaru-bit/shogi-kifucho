@@ -6,7 +6,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const id = String(req.query.id ?? '')
     const method = req.method ?? 'GET'
     if (method === 'GET') {
-      send(res, await getKifu(method, id))
+      send(res, await getKifu(method, id, cookieOf(req)))
       return
     }
     if (method === 'DELETE') {

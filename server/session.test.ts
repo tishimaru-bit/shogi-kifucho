@@ -45,7 +45,7 @@ describe('parseKifuInput', () => {
     event: '',
     played_at: '',
     move_count: 0,
-    kif: '棋譜\n',
+    kif: '手合割：平手\n手数----指手---------消費時間--\n',
   }
 
   it('空の開始日時は null にする', () => {
@@ -57,5 +57,11 @@ describe('parseKifuInput', () => {
   it('1MB を超える KIF は拒否する', () => {
     const parsed = parseKifuInput({ ...valid, kif: 'あ'.repeat(400_000) })
     assert.equal(parsed.ok, false)
+  })
+
+  it('棋譜として読めない本文は拒否する', () => {
+    assert.equal(parseKifuInput({ ...valid, kif: 'hello' }).ok, false)
+    assert.equal(parseKifuInput({ ...valid, kif: '棋譜\n' }).ok, false)
+    assert.equal(parseKifuInput({ ...valid, kif: '手数----指手---------消費時間--\n|invalid\n' }).ok, false)
   })
 })

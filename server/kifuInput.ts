@@ -1,3 +1,5 @@
+import { importKIF } from 'tsshogi'
+
 const maxKifBytes = 1_048_576
 
 export interface KifuInput {
@@ -29,7 +31,16 @@ export function parseKifuInput(body: unknown): { ok: true; value: KifuInput } | 
   if (typeof raw.kif !== 'string' || Buffer.byteLength(raw.kif, 'utf8') > maxKifBytes) {
     return { ok: false, message: 'KIF は1MB以下のテキストにしてください。' }
   }
+  // importKIF は未知の行を無視して空の棋譜を返す。構造の行か指し手が無い文字列は棋譜ではない。
+  if (!kifReadable(raw.kif)) return { ok: false, message: 'KIF を読み取れません。' }
   return { ok: true, value: { title, sente, gote, event, playedAt, moveCount: raw.move_count, kif: raw.kif } }
+}
+
+function kifReadable(kif: string): boolean {
+  const record = importKIF(kif)
+  if (record instanceof Error) return false
+  const structured = kif.split(/\r?\n/).some((line) => /^手合割[：:]/.test(line) || line.includes('手数----指手'))
+  return structured || record.length >= 1
 }
 
 function textField(value: unknown, max: number, label: string): string | { ok: false; message: string } {

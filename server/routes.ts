@@ -85,19 +85,21 @@ export async function me(method: string, cookie: string | undefined): Promise<Re
   return { status: 200, body: { user: user ?? null } }
 }
 
-export async function listKifus(method: string, searchParams: URLSearchParams): Promise<Result> {
+export async function listKifus(method: string, searchParams: URLSearchParams, cookie: string | undefined): Promise<Result> {
   if (method !== 'GET') return methodNotAllowed()
+  const userId = await userIdOf(cookie)
+  if (!userId) return unauthorized()
   const q = (searchParams.get('q') ?? '').trim()
   const page = Math.max(1, Number(searchParams.get('page')) || 1)
   const db = sql()
   const countRows = q
-    ? await db`SELECT count(*) AS count FROM kifus WHERE strpos(lower(title), lower(${q})) > 0 OR strpos(lower(sente), lower(${q})) > 0 OR strpos(lower(gote), lower(${q})) > 0`
-    : await db`SELECT count(*) AS count FROM kifus`
+    ? await db`SELECT count(*) AS count FROM kifus WHERE owner = ${userId} AND (strpos(lower(title), lower(${q})) > 0 OR strpos(lower(sente), lower(${q})) > 0 OR strpos(lower(gote), lower(${q})) > 0)`
+    : await db`SELECT count(*) AS count FROM kifus WHERE owner = ${userId}`
   const totalItems = Number((countRows[0] as { count: number }).count)
   const offset = (page - 1) * perPage
   const rows = q
-    ? await db`SELECT id, title, sente, gote, event, played_at, move_count, owner, created, updated FROM kifus WHERE strpos(lower(title), lower(${q})) > 0 OR strpos(lower(sente), lower(${q})) > 0 OR strpos(lower(gote), lower(${q})) > 0 ORDER BY updated DESC LIMIT ${perPage} OFFSET ${offset}`
-    : await db`SELECT id, title, sente, gote, event, played_at, move_count, owner, created, updated FROM kifus ORDER BY updated DESC LIMIT ${perPage} OFFSET ${offset}`
+    ? await db`SELECT id, title, sente, gote, event, played_at, move_count, owner, created, updated FROM kifus WHERE owner = ${userId} AND (strpos(lower(title), lower(${q})) > 0 OR strpos(lower(sente), lower(${q})) > 0 OR strpos(lower(gote), lower(${q})) > 0) ORDER BY updated DESC LIMIT ${perPage} OFFSET ${offset}`
+    : await db`SELECT id, title, sente, gote, event, played_at, move_count, owner, created, updated FROM kifus WHERE owner = ${userId} ORDER BY updated DESC LIMIT ${perPage} OFFSET ${offset}`
   return {
     status: 200,
     body: {
@@ -126,9 +128,11 @@ export async function createKifu(method: string, body: unknown, cookie: string |
   return { status: 201, body: kifuJson(rows[0] as KifuRow, true) }
 }
 
-export async function getKifu(method: string, id: string): Promise<Result> {
+export async function getKifu(method: string, id: string, cookie: string | undefined): Promise<Result> {
   if (method !== 'GET') return methodNotAllowed()
   if (!uuidPattern.test(id)) return notFound()
+  const userId = await userIdOf(cookie)
+  if (!userId) return unauthorized()
   const db = sql()
   const rows = await db`
     SELECT id, title, sente, gote, event, played_at, move_count, kif, owner, created, updated
@@ -136,6 +140,7 @@ export async function getKifu(method: string, id: string): Promise<Result> {
   `
   const row = rows[0] as KifuRow | undefined
   if (!row) return notFound()
+  if (row.owner !== userId) return { status: 403, body: { message: '作成者だけが閲覧できます。' } }
   return { status: 200, body: kifuJson(row, true) }
 }
 

@@ -45,7 +45,7 @@ function Layout() {
         <Container size="lg" px={{ base: 0, sm: 'md' }}>
           <Outlet />
           <Group gap="md" mt="xl" px={{ base: 'xs', sm: 0 }}>
-            <Anchor href={SOURCE_URL} size="xs" c="dimmed">
+            <Anchor href={SOURCE_URL} rel="noopener noreferrer" size="xs" c="dimmed">
               ソースコード（GPL-3.0）
             </Anchor>
             <Anchor component={Link} to="/about" size="xs" c="dimmed">
@@ -72,15 +72,15 @@ const router = createBrowserRouter([
     children: [
       { path: '/login', element: <LoginPage /> },
       { path: '/about', element: <AboutPage /> },
-      { path: '/', element: <KifuListPage /> },
       {
         element: <RequireAuth />,
         children: [
+          { path: '/', element: <KifuListPage /> },
           { path: '/kifus/new', element: <KifuEditPage /> },
           { path: '/kifus/:id/edit', element: <KifuEditPage /> },
+          { path: '/kifus/:id', element: <KifuViewPage /> },
         ],
       },
-      { path: '/kifus/:id', element: <KifuViewPage /> },
     ],
   },
 ])

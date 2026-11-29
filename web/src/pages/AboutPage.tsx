@@ -30,10 +30,10 @@ export function AboutPage() {
           </Text>
           <List size="sm">
             <List.Item>
-              ソースコード: <Anchor href={SOURCE_URL}>{SOURCE_URL}</Anchor>
+              ソースコード: <Anchor href={SOURCE_URL} rel="noopener noreferrer">{SOURCE_URL}</Anchor>
             </List.Item>
             <List.Item>
-              ライセンス全文: <Anchor href="https://www.gnu.org/licenses/gpl-3.0.html">GNU GPL v3</Anchor>
+              ライセンス全文: <Anchor href="https://www.gnu.org/licenses/gpl-3.0.html" rel="noopener noreferrer">GNU GPL v3</Anchor>
             </List.Item>
           </List>
         </Stack>
@@ -45,7 +45,7 @@ export function AboutPage() {
           <List size="sm">
             {libraries.map((lib) => (
               <List.Item key={lib.name}>
-                <Anchor href={lib.url}>{lib.name}</Anchor>（{lib.license}）
+                <Anchor href={lib.url} rel="noopener noreferrer">{lib.name}</Anchor>（{lib.license}）
               </List.Item>
             ))}
           </List>
@@ -60,8 +60,8 @@ export function AboutPage() {
         <Stack gap="xs">
           <Text fw={600}>素材</Text>
           <Text size="sm">
-            駒画像: <Anchor href="https://github.com/sunfish-shogi/shogi-images">sunfish-shogi/shogi-images</Anchor>{' '}
-            の一字駒（<Anchor href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</Anchor>）
+            駒画像: <Anchor href="https://github.com/sunfish-shogi/shogi-images" rel="noopener noreferrer">sunfish-shogi/shogi-images</Anchor>{' '}
+            の一字駒（<Anchor href="https://creativecommons.org/publicdomain/zero/1.0/" rel="noopener noreferrer">CC0 1.0</Anchor>）
           </Text>
         </Stack>
       </Paper>
