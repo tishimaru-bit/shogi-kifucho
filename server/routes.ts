@@ -6,6 +6,7 @@ import { clearSessionCookie, createSession, readSession, sessionCookie } from '.
 
 const perPage = 20
 const maxPasswordLength = 128
+const maxEmailLength = 254
 const maxAttemptsPerEmail = 8
 const maxAttemptsPerIp = 30
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -41,23 +42,13 @@ export async function login(method: string, body: unknown, ip: string): Promise<
 
   const address = ip.trim().slice(0, 64) || 'unknown'
   const db = sql()
-  const counts = await db`
-    SELECT
-      (SELECT count(*) FROM login_attempts WHERE email = ${email} AND created > now() - interval '15 minutes') AS by_email,
-      (SELECT count(*) FROM login_attempts WHERE ip = ${address} AND created > now() - interval '15 minutes') AS by_ip
-  `
-  const byEmail = Number((counts[0] as { by_email: number }).by_email)
-  const byIp = Number((counts[0] as { by_ip: number }).by_ip)
-  if (byEmail >= maxAttemptsPerEmail || byIp >= maxAttemptsPerIp) {
-    return { status: 429, body: { message: '試行回数が多すぎます。しばらくしてからもう一度お試しください。' } }
-  }
+  if (!(await reserveAttempt(db, email, address))) return tooManyAttempts()
 
   const rows = await db`SELECT id, password_hash FROM users WHERE email = ${email} LIMIT 1`
   const user = rows[0] as { id: string; password_hash: string } | undefined
   const hash = user?.password_hash ?? (await unknownUserHash)
   const matched = await verifyPassword(password, hash)
   if (!user || !matched) {
-    await db`INSERT INTO login_attempts (email, ip) VALUES (${email}, ${address})`
     return { status: 401, body: { message: 'メールアドレスまたはパスワードが正しくありません。' } }
   }
   await db`DELETE FROM login_attempts WHERE email = ${email}`
@@ -84,20 +75,10 @@ export async function register(method: string, body: unknown, ip: string): Promi
 
   const address = ip.trim().slice(0, 64) || 'unknown'
   const db = sql()
-  const counts = await db`
-    SELECT
-      (SELECT count(*) FROM login_attempts WHERE email = ${email} AND created > now() - interval '15 minutes') AS by_email,
-      (SELECT count(*) FROM login_attempts WHERE ip = ${address} AND created > now() - interval '15 minutes') AS by_ip
-  `
-  const byEmail = Number((counts[0] as { by_email: number }).by_email)
-  const byIp = Number((counts[0] as { by_ip: number }).by_ip)
-  if (byEmail >= maxAttemptsPerEmail || byIp >= maxAttemptsPerIp) {
-    return { status: 429, body: { message: '試行回数が多すぎます。しばらくしてからもう一度お試しください。' } }
-  }
+  if (!(await reserveAttempt(db, email, address))) return tooManyAttempts()
 
   const existing = await db`SELECT id FROM users WHERE email = ${email} LIMIT 1`
   if (existing.length > 0) {
-    await db`INSERT INTO login_attempts (email, ip) VALUES (${email}, ${address})`
     return { status: 400, body: { message: 'このメールアドレスは使えません。' } }
   }
 
@@ -114,7 +95,6 @@ export async function register(method: string, body: unknown, ip: string): Promi
     const code = errorCode(err)
     if (code === '23505') {
       console.error('利用者登録が重複しました。', code)
-      await db`INSERT INTO login_attempts (email, ip) VALUES (${email}, ${address})`
       return { status: 400, body: { message: 'このメールアドレスは使えません。' } }
     }
     console.error('利用者登録に失敗しました。', code)
@@ -148,23 +128,13 @@ export async function changePassword(method: string, body: unknown, ip: string, 
 
   const address = ip.trim().slice(0, 64) || 'unknown'
   const db = sql()
-  const counts = await db`
-    SELECT
-      (SELECT count(*) FROM login_attempts WHERE email = ${email} AND created > now() - interval '15 minutes') AS by_email,
-      (SELECT count(*) FROM login_attempts WHERE ip = ${address} AND created > now() - interval '15 minutes') AS by_ip
-  `
-  const byEmail = Number((counts[0] as { by_email: number }).by_email)
-  const byIp = Number((counts[0] as { by_ip: number }).by_ip)
-  if (byEmail >= maxAttemptsPerEmail || byIp >= maxAttemptsPerIp) {
-    return { status: 429, body: { message: '試行回数が多すぎます。しばらくしてからもう一度お試しください。' } }
-  }
+  if (!(await reserveAttempt(db, email, address))) return tooManyAttempts()
 
   const rows = await db`SELECT id, password_hash FROM users WHERE email = ${email} LIMIT 1`
   const user = rows[0] as { id: string; password_hash: string } | undefined
   const hash = user?.password_hash ?? (await unknownUserHash)
   const matched = await verifyPassword(currentPassword, hash)
   if (!user || !matched) {
-    await db`INSERT INTO login_attempts (email, ip) VALUES (${email}, ${address})`
     return { status: 401, body: { message: 'メールアドレスまたはパスワードが正しくありません。' } }
   }
   if (password === currentPassword) {
@@ -421,9 +391,31 @@ async function userIdOf(cookie: string | undefined): Promise<string | null> {
   return rows[0] ? session.sub : null
 }
 
+/** 検証より前に記録する。数えてから記録すると、同時に来た要求がすべて上限の確認を通る。 */
+async function reserveAttempt(db: ReturnType<typeof sql>, email: string, address: string): Promise<boolean> {
+  const inserted = await db`INSERT INTO login_attempts (email, ip) VALUES (${email}, ${address}) RETURNING id`
+  const id = (inserted[0] as { id: string }).id
+  const counts = await db`
+    SELECT
+      (SELECT count(*) FROM login_attempts WHERE email = ${email} AND created > now() - interval '15 minutes') AS by_email,
+      (SELECT count(*) FROM login_attempts WHERE ip = ${address} AND created > now() - interval '15 minutes') AS by_ip
+  `
+  const byEmail = Number((counts[0] as { by_email: number }).by_email)
+  const byIp = Number((counts[0] as { by_ip: number }).by_ip)
+  if (byEmail <= maxAttemptsPerEmail && byIp <= maxAttemptsPerIp) return true
+  // 拒否した要求の行は残さない。残すと拒否のたびに行が増え、ロックアウトも延び続ける。
+  await db`DELETE FROM login_attempts WHERE id = ${id}`
+  return false
+}
+
+function tooManyAttempts(): Result {
+  return { status: 429, body: { message: '試行回数が多すぎます。しばらくしてからもう一度お試しください。' } }
+}
+
 function emailOf(body: unknown): string {
   if (!body || typeof body !== 'object' || typeof (body as { email?: unknown }).email !== 'string') return ''
-  return (body as { email: string }).email.trim().toLowerCase()
+  const email = (body as { email: string }).email.trim().toLowerCase()
+  return email.length > maxEmailLength ? '' : email
 }
 
 function stringField(body: unknown, key: string): string | null {

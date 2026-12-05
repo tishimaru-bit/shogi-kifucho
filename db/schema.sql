@@ -23,9 +23,10 @@ CREATE TABLE kifus (
 
 CREATE INDEX idx_kifus_updated ON kifus (updated DESC);
 
--- ログイン、利用者登録、パスワード変更の失敗。直近15分で、同じメールは8回、同じIPは30回まで。
+-- ログイン、利用者登録、パスワード変更の試行。検証の前に記録し、上限で拒否した要求の行と、成功したそのメールの行は消す。直近15分で、同じメールは8回、同じIPは30回まで。
 CREATE TABLE login_attempts (
-  email text NOT NULL,
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  email text NOT NULL CHECK (char_length(email) <= 254),
   ip text NOT NULL,
   created timestamptz NOT NULL DEFAULT now()
 );

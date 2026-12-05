@@ -56,9 +56,11 @@ export function LoginPage() {
           <Button type="submit" loading={submitting}>
             ログイン
           </Button>
+          {/* 画面からの利用者登録は停止中
           <Anchor component={Link} to="/register" state={location.state} size="sm">
             利用者登録
           </Anchor>
+          */}
           <Anchor component={Link} to="/password" size="sm">
             パスワード変更
           </Anchor>

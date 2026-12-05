@@ -7,7 +7,7 @@ import { KifuListPage } from './pages/KifuListPage'
 import { KifuViewPage, SharedKifuViewPage } from './pages/KifuViewPage'
 import { LoginPage } from './pages/LoginPage'
 import { PasswordPage } from './pages/PasswordPage'
-import { RegisterPage } from './pages/RegisterPage'
+// import { RegisterPage } from './pages/RegisterPage'
 
 function Layout() {
   const auth = useAuth()
@@ -79,7 +79,9 @@ const router = createBrowserRouter([
     element: <Layout />,
     children: [
       { path: '/login', element: <LoginPage /> },
-      { path: '/register', element: <RegisterPage /> },
+      // 画面からの利用者登録は停止中
+      // { path: '/register', element: <RegisterPage /> },
+      { path: '/register', element: <Navigate to="/login" replace /> },
       { path: '/password', element: <PasswordPage /> },
       { path: '/about', element: <AboutPage /> },
       { path: '/v/:token', element: <SharedKifuViewPage /> },

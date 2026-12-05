@@ -9,6 +9,7 @@
     "dev:web": "vite --config web/vite.config.ts",
     "build": "tsc -b web/tsconfig.json && vite build --config web/vite.config.ts",
     "create-user": "tsx scripts/create-user.ts",
+    "reset-password": "tsx scripts/reset-password.ts",
     "lint": "oxlint -c web/.oxlintrc.json web",
     "typecheck": "tsc -p tsconfig.json && tsc -b web/tsconfig.json"
   },
